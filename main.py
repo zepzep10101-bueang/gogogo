@@ -1041,8 +1041,6 @@ PAGE_HTML = r"""
             .rec-completed { text-decoration: line-through; color: #aaa; }
             .rec-time-tag { font-size: 12px; color: #888; margin-left: 10px; }
             
-            .rec-todo-input-box { display: flex; gap: 5px; width: 100%; margin-top: 5px; }
-            .rec-todo-input-box input { flex: 1; padding: 8px; border: 1px solid var(--rec-border); border-radius: 5px; font-size: 13px; background: #fff; color: #333; }
             
             .chat-delete-btn { display: inline; margin-left: 4px; padding: 0 2px; border: none; background: transparent; color: #b2bec3; font: inherit; font-size: 10px; line-height: 1.2; vertical-align: baseline; white-space: nowrap; cursor: pointer; }
             .chat-delete-btn:hover { color: #ff9999; text-decoration: underline; }
@@ -1052,14 +1050,15 @@ PAGE_HTML = r"""
             .rec-btn-del { background: #ff9999; color: #fff; }
             
             .rec-cal-wrap { display: none; margin-top: 12px; overflow-x: auto; padding: 2px 2px 10px; }
-            .rec-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(105px, 1fr)); gap: 8px; text-align: center; font-size: 13px; min-width: 820px; }
-            .rec-cal-header { font-weight: bold; color: var(--rec-primary); font-size: 14px; padding: 4px 0 8px; }
-            .rec-cal-day { background: #fff; border: 1px solid var(--rec-border); border-radius: 7px; padding: 10px 7px; min-height: 104px; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; overflow: hidden; color: #333; line-height: 1.35; }
+            .rec-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(118px, 1fr)); gap: 8px; text-align: center; font-size: 14px; min-width: 880px; }
+            .rec-cal-header { font-weight: bold; color: var(--rec-primary); font-size: 15px; padding: 4px 0 8px; }
+            .rec-cal-day { background: #fff; border: 1px solid var(--rec-border); border-radius: 7px; padding: 10px 6px; min-height: 122px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 5px; overflow: hidden; color: #222; line-height: 1.3; }
             .rec-cal-day.done { background: var(--rec-done); }
-            .rec-cal-day .date-num { font-weight: bold; font-size: 14px; margin-bottom: 3px; }
-            .rec-cal-day .goal { font-size: 12px; color: #666; white-space: nowrap; }
-            .rec-cal-day .act { font-size: 12px; font-weight: bold; color: var(--rec-primary); white-space: nowrap; }
-            .rec-cal-day .time { font-size: 12px; color: #555; white-space: nowrap; margin-top: 2px; }
+            .rec-cal-day .date-num { font-weight: bold; font-size: 14px; color: #444; margin-bottom: 2px; }
+            .rec-cal-day .act { font-size: 18px; font-weight: 900; color: #1b1b1b; white-space: nowrap; letter-spacing: -0.3px; }
+            .rec-cal-day .goal { font-size: 12px; color: #555; white-space: nowrap; }
+            .rec-cal-day .time { font-size: 16px; font-weight: 800; color: #1b1b1b; white-space: nowrap; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,0.07); }
+            .rec-cal-day.done .act::after { content: " ✅"; font-size: 13px; }
             @media (max-width: 600px) {
                 .rec-container { padding: 14px; }
                 .rec-section { padding: 14px; margin-bottom: 16px; }
@@ -1207,15 +1206,6 @@ PAGE_HTML = r"""
                                 <button type="button" class="rec-btn" onclick="chooseGoalCelebration(true)" style="background:var(--rec-primary); color:#fff;">💬 채팅창에서 축하받기</button>
                                 <button type="button" class="rec-btn" onclick="chooseGoalCelebration(false)">안 받을래</button>
                             </div>
-                        </div>
-                    </div>
-
-                    <div class="rec-section" id="rec-todo-section">
-                        <h3>📝 나만 보는 할 일 · 삭제 전까지 유지</h3>
-                        <ul class="rec-list" id="rec-todo-list"></ul>
-                        <div class="rec-todo-input-box" id="rec-todo-input-area">
-                            <input type="text" id="rec-new-todo-text" placeholder="새로운 할 일을 입력하세요..." onkeypress="if(event.key==='Enter') addRecTodo()">
-                            <button class="rec-btn" onclick="addRecTodo()">추가</button>
                         </div>
                     </div>
 
@@ -2395,27 +2385,7 @@ PAGE_HTML = r"""
                 }
                 document.getElementById('rec-my-timer-area').style.display = isMe ? "flex" : "none";
                 
-                const todoInputArea = document.getElementById('rec-todo-input-area');
-                if (todoInputArea) todoInputArea.style.display = isMe ? "flex" : "none";
-                
                 document.getElementById('rec-pomo-section').style.display = isMe ? "block" : "none";
-
-                const ul = document.getElementById('rec-todo-list');
-                ul.innerHTML = '';
-                document.getElementById("rec-todo-list").closest(".rec-section").style.display = isMe ? "flex" : "none";
-                const todos = isMe ? (data.todos || []) : [];
-                todos.forEach(todo => {
-                    const li = document.createElement('li');
-                    const checked = todo.done ? "checked" : "";
-                    const compClass = todo.done ? "rec-completed" : "";
-                    const disabled = !isMe ? "disabled" : "";
-                    const delBtn = isMe ? `<button class="rec-btn rec-btn-del" onclick="removeRecTodo(this)">삭제</button>` : "";
-                    li.innerHTML = `
-                        <label><input type="checkbox" onchange="toggleRecTodo(this)" ${checked} ${disabled}> <span class="${compClass}">${escapeText(todo.text)}</span></label>
-                        <div><span class="rec-time-tag">${escapeText(todo.time || '')}</span> ${delBtn}</div>
-                    `;
-                    ul.appendChild(li);
-                });
 
                 buildRecordCalendar(nickname, data.calendar || {});
                 const goalMonth = monthKey();
@@ -2463,15 +2433,15 @@ PAGE_HTML = r"""
                     
                     if (dayData) {
                         isDone = (parseInt(dayData.done) >= parseInt(dayData.target)) && parseInt(dayData.target) > 0;
-                        inner += `<span class="goal">목표:${Number(dayData.target).toLocaleString()}</span>`;
-                        inner += `<span class="act" ${isDone?'style="font-weight:bold;"':''}>완료:${Number(dayData.done).toLocaleString()}</span>`;
-                        
+                        inner += `<span class="act">✍️ ${(Number(dayData.done) || 0).toLocaleString()}자</span>`;
+                        inner += `<span class="goal">목표 ${(Number(dayData.target) || 0).toLocaleString()}자</span>`;
+
                         if (dayData.seconds !== undefined) {
-                            let h = Math.floor(dayData.seconds / 3600);
-                            let min = Math.floor((dayData.seconds % 3600) / 60);
-                            let s = dayData.seconds % 60;
-                            let timeStr = `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-                            inner += `<span class="time">⏱️${timeStr}</span>`;
+                            const secs = Math.max(0, Math.floor(Number(dayData.seconds) || 0));
+                            const h = Math.floor(secs / 3600);
+                            const min = Math.floor((secs % 3600) / 60);
+                            const timeStr = h > 0 ? `${h}시간 ${min}분` : `${min}분`;
+                            inner += `<span class="time">⏱️ ${timeStr}</span>`;
                         }
                     }
                     
@@ -2621,22 +2591,6 @@ PAGE_HTML = r"""
                 myData.monthlyGoals = myData.monthlyGoals || {};
                 myData.monthlyGoals[monthStr] = Math.max(0, Number(document.getElementById("rec-month-goal").value) || 0);
 
-                const ul = document.getElementById('rec-todo-list');
-                const lis = ul.querySelectorAll('li');
-                let currentTodos = [];
-                lis.forEach(li => {
-                    const textEl = li.querySelector('label span');
-                    if(!textEl) return;
-                    const text = textEl.innerText;
-                    const doneBox = li.querySelector('input[type="checkbox"]');
-                    const isDone = doneBox ? doneBox.checked : false;
-                    const timeTag = li.querySelector('.rec-time-tag');
-                    const timeStr = timeTag ? timeTag.innerText : '';
-                    currentTodos.push({ text: text, done: isDone, time: timeStr });
-                });
-                myData.todos = currentTodos;
-                localStorage.setItem('myTodos', JSON.stringify(currentTodos));
-
                 if (!myData.calendar) myData.calendar = {};
                 if (!myData.calendar[monthStr]) myData.calendar[monthStr] = {};
                 myData.calendar[monthStr][dayStr] = { target: target, done: done, seconds: totalSecs };
@@ -2729,41 +2683,6 @@ PAGE_HTML = r"""
                     wrap.style.display = 'block';
                     btn.textContent = '접기 🔼';
                 }
-            }
-
-            function addRecTodo() {
-                const input = document.getElementById('rec-new-todo-text');
-                const text = input.value.trim();
-                if (!text) return;
-                const ul = document.getElementById('rec-todo-list');
-                const li = document.createElement('li');
-                li.innerHTML = `
-                    <label><input type="checkbox" onchange="toggleRecTodo(this)"> <span>${escapeText(text)}</span></label>
-                    <div><span class="rec-time-tag"></span> <button class="rec-btn rec-btn-del" onclick="removeRecTodo(this)">삭제</button></div>
-                `;
-                ul.appendChild(li);
-                input.value = '';
-                saveRecordData(true);
-            }
-
-            function removeRecTodo(btn) { 
-                btn.closest('li').remove(); 
-                saveRecordData(true);
-            }
-
-            function toggleRecTodo(checkbox) {
-                const li = checkbox.closest('li');
-                const span = li.querySelector('label span');
-                const timeTag = li.querySelector('.rec-time-tag');
-                if (checkbox.checked) {
-                    span.classList.add('rec-completed');
-                    const now = kstNow();
-                    timeTag.textContent = `(완료: ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')})`;
-                } else {
-                    span.classList.remove('rec-completed');
-                    timeTag.textContent = '';
-                }
-                saveRecordData(true);
             }
 
             function playBipSound() {
@@ -3227,12 +3146,11 @@ async def websocket_endpoint(websocket: WebSocket):
                 continue
 
             if p_type == "clear_chat":
-                if not is_admin:
-                    continue
+                # 로그인한 회원 누구나 채팅 청소 가능. 누가 지웠는지는 방장 출입 기록에 남김.
                 server_state["chat_history"] = []
                 await persist_state()
                 await manager.broadcast(json.dumps({"type": "chat_cleared"}))
-                await websocket.send_text(json.dumps({"type": "chat_cleared"}))
+                await add_admin_log(f"🧹 {nickname} 님이 채팅을 청소했습니다.")
                 continue
 
             if p_type == "kick":
