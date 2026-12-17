@@ -196,7 +196,8 @@ def clean_tracker_fields(incoming):
 RELAY_TYPES = {"username_change", "card_bg_change", "toggle_mosaic", "start_share", "stop_share", "update_notice",
                "status_update", "request_existing_shares", "request_offer", "offer", "answer", "ice"}
 CLIENT_TYPES = RELAY_TYPES | {"seat_reservation", "goal_celebration_chat", "timer_action", "delete_chat", "clear_chat",
-                              "kick", "issue_enrollment", "change_password", "set_signup_room_password", "chat", "attendance", "tracker_update"}
+                              "kick", "issue_enrollment", "change_password", "set_signup_room_password", "chat", "attendance", "tracker_update",
+                              "calendar_edit"}
 # 화면 공유 신호는 받을 사람(target)에게만 보냅니다.
 TARGETED_TYPES = {"request_offer", "offer", "answer", "ice"}
 
@@ -1059,6 +1060,8 @@ PAGE_HTML = r"""
             .rec-cal-day .goal { font-size: 12px; color: #555; white-space: nowrap; }
             .rec-cal-day .time { font-size: 16px; font-weight: 800; color: #1b1b1b; white-space: nowrap; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,0.07); }
             .rec-cal-day.done .act::after { content: " ✅"; font-size: 13px; }
+            .rec-cal-day.editable { cursor: pointer; }
+            .rec-cal-day.editable:hover { outline: 2px solid var(--rec-primary); outline-offset: -2px; }
             @media (max-width: 600px) {
                 .rec-container { padding: 14px; }
                 .rec-section { padding: 14px; margin-bottom: 16px; }
@@ -2402,7 +2405,9 @@ PAGE_HTML = r"""
                 const m = window.recViewMonth;
                 const today = (y === now.getFullYear() && m === now.getMonth() + 1) ? now.getDate() : -1;
                 const monthStr = `${y}-${String(m).padStart(2, '0')}`;
-                
+                const isMyCalendar = !!window.myNickname && nickname === window.myNickname;
+                const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
                 document.getElementById('rec-cal-month-title').innerHTML = `
                     <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
                         <span>
@@ -2412,6 +2417,7 @@ PAGE_HTML = r"""
                         </span>
                         <button class="rec-btn" onclick="toggleRecCalendar()" id="rec-cal-toggle-btn" style="font-size: 11px; padding: 3px 8px;">접기 🔼</button>
                     </div>
+                    ${isMyCalendar ? '<div style="width:100%; font-size:12px; font-weight:normal; color:#666;">✏️ 날짜 칸을 누르면 그날 완료 글자수를 고칠 수 있어요</div>' : ''}
                 `;
                 
                 const grid = document.getElementById('rec-calendar-grid');
@@ -2447,13 +2453,29 @@ PAGE_HTML = r"""
                     
                     let cls = "rec-cal-day";
                     if (isDone) cls += " done";
+                    const daysAgo = Math.round((todayMidnight - new Date(y, m - 1, i)) / 86400000);
+                    const editAttr = (isMyCalendar && daysAgo >= 0 && daysAgo <= 400)
+                        ? ` onclick="editCalendarDone(${y}, ${m}, ${i})" title="눌러서 완료 글자수 고치기"` : '';
+                    if (editAttr) cls += " editable";
                     if (i === today) {
-                        html += `<div class="${cls}" style="border: 2px solid var(--rec-primary);">${inner}</div>`;
+                        html += `<div class="${cls}" style="border: 2px solid var(--rec-primary);"${editAttr}>${inner}</div>`;
                     } else {
-                        html += `<div class="${cls}">${inner}</div>`;
+                        html += `<div class="${cls}"${editAttr}>${inner}</div>`;
                     }
                 }
                 grid.innerHTML = html;
+            }
+
+            function editCalendarDone(y, m, d) {
+                if (!window.myNickname || window.currentViewingUser !== window.myNickname) return;
+                if (!ws || ws.readyState !== WebSocket.OPEN) { alert('서버에 연결된 뒤 고쳐줘!'); return; }
+                const monthStr = `${y}-${String(m).padStart(2, '0')}`;
+                const record = ((window.trackersData[window.myNickname] || {}).calendar || {})[monthStr]?.[String(d)] || {};
+                const entered = prompt(`${m}월 ${d}일 완료 글자수를 적어줘.`, String(Math.max(0, Math.floor(Number(record.done) || 0))));
+                if (entered === null) return;
+                const raw = entered.trim().replace(/,/g, '');
+                if (!/^\d+$/.test(raw) || Number(raw) > 10000000) { alert('0 이상의 숫자로 적어줘!'); return; }
+                ws.send(JSON.stringify({ type: "calendar_edit", month: monthStr, day: d, done: Number(raw) }));
             }
 
             function loadMyLocalTrackerData() { restoreTimer(); }
@@ -3271,6 +3293,36 @@ async def websocket_endpoint(websocket: WebSocket):
                     await add_admin_log(f"🔑 {nid[:8]} 이전 인증정보 폐기 및 일회용 복구 코드 발급" if reply["ok"] else
                                         f"🔑 {nid[:8]} 인증정보 폐기의 DB 확인 실패. 재시도 결과를 확인하세요. 확인 전 재시작하면 이전 인증정보가 유효할 수 있습니다.")
                 await websocket.send_text(json.dumps(reply))
+                continue
+
+            if p_type == "calendar_edit":
+                # 달력에서 본인 기록의 완료 글자수만 고칩니다(오늘~400일 전까지, 시간 기록은 그대로).
+                month = packet.get("month")
+                day = packet.get("day")
+                done = bounded_int(packet.get("done"), 10_000_000)
+                if not isinstance(month, str) or not MONTH_RE.fullmatch(month) or done is None:
+                    continue
+                if not isinstance(day, int) or isinstance(day, bool):
+                    continue
+                try:
+                    year, mon = map(int, month.split("-"))
+                    edit_date = datetime(year, mon, day, tzinfo=KST).date()
+                except ValueError:
+                    continue
+                now = datetime.now(KST)
+                if edit_date > now.date() or (now.date() - edit_date).days > 400:
+                    continue
+                current = normalize_tracker(nickname, now)
+                if edit_date == now.date():
+                    current["doneChars"] = done
+                    normalize_tracker(nickname, now)
+                else:
+                    record = current.setdefault("calendar", {}).setdefault(month, {}).setdefault(str(day), {})
+                    record.setdefault("target", current.get("targetChars", 5000))
+                    record.setdefault("seconds", 0)
+                    record["done"] = done
+                await persist_state()
+                await publish_tracker(nickname)
                 continue
 
             if p_type == "chat":
