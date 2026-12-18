@@ -254,10 +254,13 @@ try:
 except Exception as e:
     print("망고로드 첫 연결 실패 (나중에 다시 시도됨):", e)
 
+# 방 카드(자리) 수. 늘리거나 줄일 때는 이 숫자만 바꾸면 됩니다.
+CARD_COUNT = 24
+
 def load_data():
     initial_data = {
         "_id": "main_state",
-        "cards": [{"id": i, "user": f"자리{i+1}", "card_bg": None, "is_mosaic": False, "is_large": False, "status": "", "reserved_by": None} for i in range(16)],
+        "cards": [{"id": i, "user": f"자리{i+1}", "card_bg": None, "is_mosaic": False, "is_large": False, "status": "", "reserved_by": None} for i in range(CARD_COUNT)],
         "chat_history": [],
         "global_notice": "📌 다 함께 모여서 열심히 마감해 봅시다!",
         "attendance": {},
@@ -269,10 +272,10 @@ def load_data():
             data = collection.find_one({"_id": "main_state"}, {"cards.card_bg": 0})
             if data:
                 cards = data.get("cards", [])
-                if len(cards) > 16:
-                    data["cards"] = cards[:16]
-                elif len(cards) < 16:
-                    new_cards = [{"id": i, "user": f"자리{i+1}", "card_bg": None, "is_mosaic": False, "is_large": False, "status": "", "reserved_by": None} for i in range(len(cards), 16)]
+                if len(cards) > CARD_COUNT:
+                    data["cards"] = cards[:CARD_COUNT]
+                elif len(cards) < CARD_COUNT:
+                    new_cards = [{"id": i, "user": f"자리{i+1}", "card_bg": None, "is_mosaic": False, "is_large": False, "status": "", "reserved_by": None} for i in range(len(cards), CARD_COUNT)]
                     data["cards"].extend(new_cards)
                 for i, card in enumerate(data["cards"]):
                     card["user"] = card.get("user") if isinstance(card.get("user"), str) and card.get("user") else f"자리{i+1}"
@@ -842,7 +845,7 @@ def read_card_background(index):
 @app.get("/card-background/{index}")
 async def card_background(index: int, request: Request):
     require_session(request)
-    if not 0 <= index < 16:
+    if not 0 <= index < CARD_COUNT:
         return {"ok": False}
     # Serialize large reads; chat and screen-sharing handlers remain available.
     async with background_read_lock:
@@ -875,7 +878,8 @@ def get_user_count():
 def read_root():
     # The page's length rule comes from member_auth.MIN_PASSWORD_CHARS.
     return (PAGE_HTML.replace("__MIN_PASSWORD_CHARS__", str(MIN_PASSWORD_CHARS))
-            .replace("__SIGNUP_ROOM_PASSWORD__", "1" if signup_needs_room_password() else "0"))
+            .replace("__SIGNUP_ROOM_PASSWORD__", "1" if signup_needs_room_password() else "0")
+            .replace("__CARD_COUNT__", str(CARD_COUNT)))
 
 PAGE_HTML = r"""
     <!DOCTYPE html>
@@ -1665,7 +1669,7 @@ PAGE_HTML = r"""
                 const status=document.getElementById('connStatus');
                 status.textContent='입장 대기'; status.className='status-indicator status-offline';
             } 
-            const cardData = Array.from({length: 16}, (_, i) => ({ id: i+1, user: `자리${i+1}`, card_bg: null, is_mosaic: false, is_large: false, status: "", reserved_by: null, is_local_hidden: false }));
+            const cardData = Array.from({length: Number("__CARD_COUNT__")}, (_, i) => ({ id: i+1, user: `자리${i+1}`, card_bg: null, is_mosaic: false, is_large: false, status: "", reserved_by: null, is_local_hidden: false }));
             const myStreams = {}; const peerConnections = {}; const candidateBuffers = {}; const expectedShares = {}; const myOwnedSlots = new Set(); 
             const rtcConfig = { iceServers: [ { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' } ] };
 
@@ -3055,7 +3059,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 
                 if isinstance(owned, list):
                     for idx in owned:
-                        if isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < 16:
+                        if isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < CARD_COUNT:
                             card = server_state["cards"][idx]
                             current_user = card["user"]
                             reservation_owner = card.get("reserved_by")
