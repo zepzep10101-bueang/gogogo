@@ -379,7 +379,7 @@ def member_names():
     return names
 
 def signup_name_available(nickname):
-    names = member_names() | set(manager.active_users.values()) | {ADMIN_NICKNAME}
+    names = member_names() | set(manager.active_users.values()) | {ADMIN_NICKNAME} | SUB_ADMIN_NICKNAMES
     shape = skeleton(nickname)
     return bool(shape) and shape not in {skeleton(n) for n in names}
 
@@ -626,6 +626,9 @@ manager = ConnectionManager()
 
 KST = timezone(timedelta(hours=9))
 ADMIN_NICKNAME = "부엉"
+# 부방장: 자기 닉네임·개인 비밀번호로 로그인하면 방장 권한을 받습니다(방장 암호는 필요 없음).
+# 이 이름으로는 새로 가입할 수 없습니다. 추가·삭제는 이 목록만 고치면 됩니다.
+SUB_ADMIN_NICKNAMES = {"쪽갈비"}
 PRESENCE_RECONNECT_GRACE_SECONDS = 5
 pending_presence_leaves = {}
 KICK_BLOCK_SECONDS = 600
@@ -2113,13 +2116,13 @@ PAGE_HTML = r"""
                                 legacyProof = null;
                                 window.myNickname = nickname.normalize("NFC");
                                 window.isAdmin = !!data.is_admin;
-                                authRequest = {auth_mode: window.isAdmin ? "admin" : "login", nickname: window.myNickname, password};
+                                authRequest = {auth_mode: window.myNickname === ADMIN_NICKNAME ? "admin" : "login", nickname: window.myNickname, password};
                                 sessionToken = data.session;
                                 try { localStorage.setItem("mySavedNickname", window.myNickname); } catch (e) {}
                                 byId("loginSubmit").disabled = byId("loginMode").disabled = false;
                                 byId("loginOverlay").style.display = "none";
                                 byId("adminLogBtn").style.display = byId("pomoEditBtn").style.display = window.isAdmin ? "block" : "none";
-                                byId("changePasswordBtn").hidden = window.isAdmin;
+                                byId("changePasswordBtn").hidden = !!data.is_owner;
                                 byId("signupRoomToggle").checked = SIGNUP_ROOM_PASSWORD;
                                 byId("connStatus").textContent = "연결됨";
                                 byId("connStatus").className = "status-indicator status-online";
@@ -2948,6 +2951,7 @@ async def websocket_endpoint(websocket: WebSocket):
     client_id = str(id(websocket))
     authed = False
     is_admin = False
+    is_owner = False  # 부엉(방장 암호로 로그인)만 True
     auth_digest = None  # verifier generation this connection signed in with
     session_token = None
     recent_messages = []
@@ -3012,8 +3016,9 @@ async def websocket_endpoint(websocket: WebSocket):
                             release_pending_slot()
                             first_auth = not authed
                             authed = True
-                            is_admin = wants_admin
-                            auth_digest = None if is_admin else member_digest(nickname)
+                            is_owner = wants_admin
+                            is_admin = wants_admin or nickname in SUB_ADMIN_NICKNAMES
+                            auth_digest = None if is_owner else member_digest(nickname)
                             if is_admin:
                                 admin_sockets.add(websocket)
                             else:
@@ -3027,7 +3032,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     closing = await revoke_connection(websocket, {"type": "auth_failed", "reason": fail_reason})
                     await closing
                     break
-                auth_packet = {"type": "auth_ok", "is_admin": is_admin, "session": session_token}
+                auth_packet = {"type": "auth_ok", "is_admin": is_admin, "is_owner": is_owner, "session": session_token}
                 await websocket.send_text(json.dumps(auth_packet))
                 if websocket not in manager.authed_connections:
                     break  # 보내는 사이 강퇴·재발급됨
@@ -3195,7 +3200,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 # A member changes their own password from a signed-in connection.
                 # No current password is asked: this is also the forgotten-password path.
                 # Other devices stay connected (no session limits).
-                if is_admin:
+                if is_owner:
                     continue
                 async with auth_admission(identity_lock(nickname)) as ticket:
                     if websocket not in manager.authed_connections:
