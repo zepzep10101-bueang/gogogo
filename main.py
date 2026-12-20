@@ -158,6 +158,19 @@ CARD_BG_RE = re.compile(r"data:image/(?:png|jpeg|webp|bmp|avif);base64,[A-Za-z0-
 
 MAX_CARD_BG_CHARS = 3_000_000  # 약 2.2MB 그림
 
+# 대시보드 바로가기 링크(관리자만 추가·수정·삭제, 모두에게 보임). http/https 주소만 받습니다.
+QUICK_LINK_MAX = 20
+QUICK_LINK_URL_RE = re.compile(r"https?://[^\s\"'<>`/?#]+[^\s\"'<>`]*")
+
+def clean_quick_link(title, url):
+    if not isinstance(title, str) or not isinstance(url, str):
+        return None
+    title = title.strip()[:40]
+    url = url.strip()
+    if not title or len(url) > 500 or not QUICK_LINK_URL_RE.fullmatch(url):
+        return None
+    return title, url
+
 def is_safe_card_bg(value):
     return value is None or (isinstance(value, str) and len(value) <= MAX_CARD_BG_CHARS and CARD_BG_RE.fullmatch(value) is not None)
 
@@ -197,7 +210,7 @@ RELAY_TYPES = {"username_change", "card_bg_change", "toggle_mosaic", "start_shar
                "status_update", "request_existing_shares", "request_offer", "offer", "answer", "ice"}
 CLIENT_TYPES = RELAY_TYPES | {"seat_reservation", "goal_celebration_chat", "timer_action", "delete_chat", "clear_chat",
                               "kick", "issue_enrollment", "change_password", "set_signup_room_password", "chat", "attendance", "tracker_update",
-                              "calendar_edit"}
+                              "calendar_edit", "quick_link"}
 # 화면 공유 신호는 받을 사람(target)에게만 보냅니다.
 TARGETED_TYPES = {"request_offer", "offer", "answer", "ice"}
 
@@ -265,7 +278,8 @@ def load_data():
         "global_notice": "📌 다 함께 모여서 열심히 마감해 봅시다!",
         "attendance": {},
         "admin_log": [],
-        "trackers": {}
+        "trackers": {},
+        "quick_links": []
     }
     try:
         if collection is not None:
@@ -295,6 +309,8 @@ def load_data():
                     data["admin_log"] = []
                 if "trackers" not in data:
                     data["trackers"] = {}
+                if not isinstance(data.get("quick_links"), list):
+                    data["quick_links"] = []
                 return data
             else:
                 collection.update_one({"_id": "main_state"}, {"$set": initial_data}, upsert=True)
@@ -1180,6 +1196,18 @@ PAGE_HTML = r"""
             </div>
         </div>
 
+        <div id="linksModal" class="modal-overlay" onclick="if(event.target===this) closeModal('linksModal')">
+            <div class="modal-box" style="width: 380px;">
+                <button class="close-btn" onclick="closeModal('linksModal')">❌</button>
+                <h3 style="margin-bottom: 8px; font-size: 16px;">🔗 바로가기 링크 관리</h3>
+                <div style="font-size: 11px; color: #aaa; margin-bottom: 10px;">여기 넣은 링크는 모든 회원 대시보드에 버튼으로 보여요. 넣고 고치는 건 관리자만 할 수 있어요.</div>
+                <div id="linksManageList" style="display:flex; flex-direction:column; gap:6px; margin-bottom: 12px;"></div>
+                <input id="linkTitleInput" type="text" maxlength="40" placeholder="버튼 이름 (예: 투고처, 2번 방)" style="width:100%; padding:6px; margin-bottom:6px; border:none; border-radius:4px;">
+                <input id="linkUrlInput" type="text" maxlength="500" placeholder="https:// 로 시작하는 주소" style="width:100%; padding:6px; margin-bottom:6px; border:none; border-radius:4px;">
+                <button onclick="addQuickLink()" style="width:100%; padding:7px; border:none; border-radius:4px; background:#2d6a8e; color:white; font-weight:bold; cursor:pointer;">➕ 링크 추가</button>
+            </div>
+        </div>
+
         <div id="recordModal" class="modal-overlay" onclick="if(event.target===this) closeModal('recordModal')">
             <div class="modal-box" style="width: 980px; max-width: 96vw; max-height: 90vh; padding: 0; border: 2px solid var(--rec-border); background: #ffffff; overflow-x: hidden;">
                 <button class="close-btn" onclick="closeModal('recordModal')" style="color: var(--rec-primary); text-shadow: 0 0 3px #fff; top: 18px;">❌</button>
@@ -1281,7 +1309,9 @@ PAGE_HTML = r"""
                                 <button id="pomoEditBtn" class="settings-toggle-btn" style="background:#7f8c8d; color:white; flex: 1; padding: 6px 0; display:none;" onclick="editPomoSheetUrl()">🔗 주소 변경</button>
                             </div>
                             <button class="settings-toggle-btn" style="background:#ff7675; color:white; width: 100%; text-align: center; padding: 6px 0;" onclick="openModal('noticeModal')">📢 공지</button>
+                            <div id="quickLinksBox" style="display:flex; flex-direction:column; gap:4px; width:100%;"></div>
                             <button id="adminLogBtn" class="settings-toggle-btn" style="background:#8e44ad; color:white; width: 100%; text-align: center; padding: 6px 0; margin-top: 4px; display: none;" onclick="openModal('adminLogModal')">👑 출입 기록</button>
+                            <button id="linksManageBtn" class="settings-toggle-btn" style="background:#2d6a8e; color:white; width: 100%; text-align: center; padding: 6px 0; margin-top: 4px; display: none;" onclick="openModal('linksModal')">🔗 링크 관리</button>
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px;">
@@ -1343,6 +1373,75 @@ PAGE_HTML = r"""
             window.attendanceData = {}; 
             window.adminLogData = []; 
             window.pomoSheetUrl = "";
+            window.quickLinks = [];
+            function safeLinkUrl(url) { return typeof url === 'string' && url.length <= 500 && /^https?:\/\/[^\s"'<>`\/?#]+[^\s"'<>`]*$/.test(url) ? url : ''; }
+            function renderQuickLinks() {
+                const box = document.getElementById('quickLinksBox');
+                if (!box) return;
+                box.replaceChildren();
+                const links = (window.quickLinks || []).filter(l => l && safeLinkUrl(l.url));
+                if (links.length === 0) return;
+                const label = document.createElement('div');
+                label.textContent = '🔗 바로가기';
+                label.style.cssText = 'font-size:11px; font-weight:bold; opacity:0.8; margin-top:4px;';
+                box.append(label);
+                for (const link of links) {
+                    const a = document.createElement('a');
+                    a.className = 'settings-toggle-btn';
+                    a.href = safeLinkUrl(link.url);
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.textContent = link.title;
+                    a.title = link.url;
+                    a.style.cssText = 'display:block; background:#0984e3; color:white; width:100%; text-align:center; padding:6px 4px; text-decoration:none; overflow:hidden; text-overflow:ellipsis;';
+                    box.append(a);
+                }
+            }
+            function renderLinksManage() {
+                const list = document.getElementById('linksManageList');
+                if (!list) return;
+                list.replaceChildren();
+                if (!(window.quickLinks || []).length) { list.textContent = '아직 넣은 링크가 없어요.'; return; }
+                for (const link of window.quickLinks) {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex; align-items:center; gap:6px; background:rgba(0,0,0,0.3); padding:6px; border-radius:6px;';
+                    const text = document.createElement('div');
+                    text.style.cssText = 'flex:1; min-width:0; font-size:12px; line-height:1.4;';
+                    const name = document.createElement('b'); name.textContent = link.title;
+                    const url = document.createElement('div'); url.textContent = link.url; url.style.cssText = 'color:#aaa; font-size:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+                    text.append(name, url);
+                    const edit = document.createElement('button'); edit.textContent = '수정'; edit.onclick = () => editQuickLink(link.id);
+                    const del = document.createElement('button'); del.textContent = '삭제'; del.onclick = () => deleteQuickLink(link.id);
+                    for (const b of [edit, del]) b.style.cssText = 'border:none; border-radius:3px; padding:3px 6px; font-size:10px; cursor:pointer; color:white; background:' + (b === del ? '#d63031' : '#636e72') + ';';
+                    row.append(text, edit, del);
+                    list.append(row);
+                }
+            }
+            function sendQuickLink(payload) {
+                if (!window.isAdmin) { alert('관리자만 링크를 바꿀 수 있어!'); return false; }
+                if (!ws || ws.readyState !== WebSocket.OPEN) { alert('서버에 연결된 뒤 다시 해줘!'); return false; }
+                ws.send(JSON.stringify({ type: 'quick_link', ...payload }));
+                return true;
+            }
+            function addQuickLink() {
+                const titleEl = document.getElementById('linkTitleInput');
+                const urlEl = document.getElementById('linkUrlInput');
+                const title = titleEl.value.trim(); const url = urlEl.value.trim();
+                if (!title) { alert('버튼 이름을 적어줘!'); return; }
+                if (!safeLinkUrl(url)) { alert('주소는 http:// 또는 https:// 로 시작해야 해!'); return; }
+                if (sendQuickLink({ action: 'add', title, url })) { titleEl.value = ''; urlEl.value = ''; }
+            }
+            function editQuickLink(id) {
+                const link = (window.quickLinks || []).find(l => l.id === id); if (!link) return;
+                const title = prompt('버튼 이름', link.title); if (title === null) return;
+                const url = prompt('주소 (http:// 또는 https://)', link.url); if (url === null) return;
+                if (!title.trim() || !safeLinkUrl(url.trim())) { alert('이름과 http:// 또는 https:// 주소를 확인해줘!'); return; }
+                sendQuickLink({ action: 'update', id, title: title.trim(), url: url.trim() });
+            }
+            function deleteQuickLink(id) {
+                const link = (window.quickLinks || []).find(l => l.id === id); if (!link) return;
+                if (confirm(`'${link.title}' 링크를 지울까?`)) sendQuickLink({ action: 'delete', id });
+            }
             
             window.trackersData = {}; 
             window.currentViewingUser = "";
@@ -1389,6 +1488,7 @@ PAGE_HTML = r"""
                 document.getElementById(modalId).style.display = 'flex'; 
                 if (modalId === 'attendanceModal') { renderAttendanceBoard(); } 
                 if (modalId === 'adminLogModal') { renderAdminLog(); } 
+                if (modalId === 'linksModal') { renderLinksManage(); }
             }
             function closeModal(modalId) { 
                 if (modalId === 'recordModal') flushRecordAutoSave();
@@ -2121,7 +2221,7 @@ PAGE_HTML = r"""
                                 try { localStorage.setItem("mySavedNickname", window.myNickname); } catch (e) {}
                                 byId("loginSubmit").disabled = byId("loginMode").disabled = false;
                                 byId("loginOverlay").style.display = "none";
-                                byId("adminLogBtn").style.display = byId("pomoEditBtn").style.display = window.isAdmin ? "block" : "none";
+                                byId("adminLogBtn").style.display = byId("pomoEditBtn").style.display = byId("linksManageBtn").style.display = window.isAdmin ? "block" : "none";
                                 byId("changePasswordBtn").hidden = !!data.is_owner;
                                 byId("signupRoomToggle").checked = SIGNUP_ROOM_PASSWORD;
                                 byId("connStatus").textContent = "연결됨";
@@ -2183,6 +2283,8 @@ PAGE_HTML = r"""
                                 refreshBadges();
                                 applyEmptySlotVisibility();
                             }
+                            else if (data.type === "quick_links") { window.quickLinks = Array.isArray(data.links) ? data.links : []; renderQuickLinks(); if (document.getElementById('linksModal').style.display === 'flex') renderLinksManage(); }
+                            else if (data.type === "quick_link_error") { alert(data.message || "링크를 저장하지 못했어."); }
                             else if (data.type === "chat") { logChat(data.senderName, data.msg, data.time, data.id); } 
                             else if (data.type === "update_notice") { window.rawNotice = data.notice; document.getElementById('noticeText').innerHTML = formatNotice(data.notice); }
                             else if (data.type === "status_update") { cardData[data.index].status = data.status; updateStatusUI(data.index, data.status); const box = document.getElementById(`stream-box-${data.index}`); if (box && !box.querySelector('video')) { renderBox(data.index); } }
@@ -2219,6 +2321,7 @@ PAGE_HTML = r"""
                                     });
                                 }
                                 if (state.chat_history) { renderChatHistory(state.chat_history); }
+                                if (Array.isArray(state.quick_links)) { window.quickLinks = state.quick_links; renderQuickLinks(); }
                                 loadMyLocalTrackerData(); refreshBadges(); refreshQuickDoneRows(); loadSavedBackgrounds();
                                 applyEmptySlotVisibility();
                                 autoStampToday();
@@ -3302,6 +3405,41 @@ async def websocket_endpoint(websocket: WebSocket):
                     await add_admin_log(f"🔑 {nid[:8]} 이전 인증정보 폐기 및 일회용 복구 코드 발급" if reply["ok"] else
                                         f"🔑 {nid[:8]} 인증정보 폐기의 DB 확인 실패. 재시도 결과를 확인하세요. 확인 전 재시작하면 이전 인증정보가 유효할 수 있습니다.")
                 await websocket.send_text(json.dumps(reply))
+                continue
+
+            if p_type == "quick_link":
+                # 바로가기 링크: 부엉·부방장만 바꿀 수 있고, 바뀌면 모두에게 보냅니다.
+                if not is_admin:
+                    continue
+                links = server_state.setdefault("quick_links", [])
+                action = packet.get("action")
+                link_id = packet.get("id")
+                error = None
+                if action in ("add", "update"):
+                    cleaned = clean_quick_link(packet.get("title"), packet.get("url"))
+                    if cleaned is None:
+                        error = "이름(40자까지)과 http:// 또는 https:// 로 시작하는 주소를 확인해 주세요."
+                    elif action == "add":
+                        if len(links) >= QUICK_LINK_MAX:
+                            error = f"링크는 {QUICK_LINK_MAX}개까지 넣을 수 있습니다."
+                        else:
+                            links.append({"id": uuid.uuid4().hex, "title": cleaned[0], "url": cleaned[1]})
+                    else:
+                        target = next((l for l in links if l.get("id") == link_id), None)
+                        if target is None:
+                            error = "이미 지워진 링크입니다."
+                        else:
+                            target["title"], target["url"] = cleaned
+                elif action == "delete":
+                    server_state["quick_links"] = links = [l for l in links if l.get("id") != link_id]
+                else:
+                    continue
+                if error:
+                    await websocket.send_text(json.dumps({"type": "quick_link_error", "message": error}))
+                    continue
+                await persist_state()
+                await manager.broadcast(json.dumps({"type": "quick_links", "links": links}))
+                await add_admin_log(f"🔗 {nickname} 님이 바로가기 링크를 " + {"add": "추가", "update": "수정", "delete": "삭제"}[action] + "했습니다.")
                 continue
 
             if p_type == "calendar_edit":
