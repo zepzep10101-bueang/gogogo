@@ -963,6 +963,8 @@ PAGE_HTML = r"""
             /* 카드 폭이 줄면 상단 컨트롤 자체가 같이 작아지고, 줄바꿈은 하지 않음 */
             .card-title-row { display: flex; gap: 4px; align-items: center; width: 100%; min-width: 0; flex-wrap: nowrap; }
             .card-title-row .card-name-input { flex: 1 1 0; min-width: 58px !important; width: 0; }
+            .card-title-row .card-name-input { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000; }
+            .card-title-row .card-name-input.level-up-name { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000, 0 0 7px rgba(255, 213, 74, 0.75) !important; }
             .card-title-row .share-btn { flex: 0 1 auto; min-width: 0; padding: 4px 5px; font-size: 10px; }
 
             .btn-group { display: flex; gap: 2px; width: 100%; justify-content: center; flex-wrap: nowrap; overflow: visible; min-width: 0; }
@@ -1074,17 +1076,31 @@ PAGE_HTML = r"""
             .rec-btn-del { background: #ff9999; color: #fff; }
             
             .rec-cal-wrap { display: none; margin-top: 12px; overflow-x: auto; padding: 2px 2px 10px; }
-            .rec-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(118px, 1fr)); gap: 8px; text-align: center; font-size: 14px; min-width: 880px; }
-            .rec-cal-header { font-weight: bold; color: var(--rec-primary); font-size: 15px; padding: 4px 0 8px; }
-            .rec-cal-day { background: #fff; border: 1px solid var(--rec-border); border-radius: 7px; padding: 10px 6px; min-height: 122px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 5px; overflow: hidden; color: #222; line-height: 1.3; }
-            .rec-cal-day.done { background: var(--rec-done); }
-            .rec-cal-day .date-num { font-weight: bold; font-size: 14px; color: #444; margin-bottom: 2px; }
-            .rec-cal-day .act { font-size: 18px; font-weight: 900; color: #1b1b1b; white-space: nowrap; letter-spacing: -0.3px; }
-            .rec-cal-day .goal { font-size: 12px; color: #555; white-space: nowrap; }
-            .rec-cal-day .time { font-size: 16px; font-weight: 800; color: #1b1b1b; white-space: nowrap; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,0.07); }
-            .rec-cal-day.done .act::after { content: " ✅"; font-size: 13px; }
-            .rec-cal-day.editable { cursor: pointer; }
-            .rec-cal-day.editable:hover { outline: 2px solid var(--rec-primary); outline-offset: -2px; }
+            .rec-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: 13px; }
+            .rec-cal-header { font-weight: bold; font-size: 14px; padding: 4px 0 6px; color: #555; }
+            .rec-cal-header.sun, .rec-cal-day .date-num.sun { color: #d63031; }
+            .rec-cal-header.sat, .rec-cal-day .date-num.sat { color: #1565c0; }
+            .rec-cal-day { background: #fff; border: 1px solid #e1e1e1; border-radius: 6px; min-height: 44px; padding: 4px 2px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 3px; cursor: pointer; color: #444; line-height: 1.2; }
+            .rec-cal-day.empty { background: transparent; border: none; cursor: default; }
+            .rec-cal-day:not(.empty):hover { border-color: #1565c0; }
+            .rec-cal-day .date-num { font-size: 12px; color: #555; }
+            .rec-cal-day .act { font-size: 15px; font-weight: 800; color: #1565c0; white-space: nowrap; letter-spacing: -0.3px; }
+            .rec-cal-day.today { background: #fff8e1; }
+            .rec-cal-day.selected { border: 2px solid #1565c0; }
+            .rec-cal-detail { text-align: center; margin: 14px 0 10px; font-size: 14px; color: #333; line-height: 1.7; }
+            .rec-cal-detail .rec-btn { margin-left: 6px; padding: 3px 8px; font-size: 11px; }
+            .rec-cal-stats { background: #fff; border: 1px solid #e1e1e1; border-radius: 8px; padding: 12px 14px; font-size: 14px; color: #333; line-height: 1.6; }
+            .rec-cal-stats .muted { color: #888; font-weight: normal; }
+            .rec-cal-stats .blue { color: #1565c0; font-weight: bold; }
+            .rec-cal-stats .sub-title { font-weight: bold; margin-top: 12px; }
+            .rec-bar-row { display: grid; grid-template-columns: 48px 84px 1fr; align-items: center; font-size: 13px; }
+            .rec-bar-row .val { text-align: right; padding-right: 10px; }
+            .rec-bar { display: block; height: 14px; background: #1976d2; min-width: 2px; }
+            @media (max-width: 600px) {
+                .rec-cal-day { min-height: 40px; }
+                .rec-cal-day .date-num { font-size: 10px; }
+                .rec-cal-day .act { font-size: 11px; }
+            }
             @media (max-width: 600px) {
                 .rec-container { padding: 14px; }
                 .rec-section { padding: 14px; margin-bottom: 16px; }
@@ -1274,6 +1290,8 @@ PAGE_HTML = r"""
                         </h3>
                         <div class="rec-cal-wrap" id="rec-calendar-wrap" style="display: block;">
                             <div class="rec-cal-grid" id="rec-calendar-grid"></div>
+                            <div class="rec-cal-detail" id="rec-cal-detail"></div>
+                            <div class="rec-cal-stats" id="rec-cal-stats"></div>
                         </div>
                     </div>
                 </div>
@@ -1309,7 +1327,7 @@ PAGE_HTML = r"""
                                 <button id="pomoEditBtn" class="settings-toggle-btn" style="background:#7f8c8d; color:white; flex: 1; padding: 6px 0; display:none;" onclick="editPomoSheetUrl()">🔗 주소 변경</button>
                             </div>
                             <button class="settings-toggle-btn" style="background:#ff7675; color:white; width: 100%; text-align: center; padding: 6px 0;" onclick="openModal('noticeModal')">📢 공지</button>
-                            <div id="quickLinksBox" style="display:flex; flex-direction:column; gap:4px; width:100%;"></div>
+                            <div id="quickLinksBox" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px; width:100%;"></div>
                             <button id="adminLogBtn" class="settings-toggle-btn" style="background:#8e44ad; color:white; width: 100%; text-align: center; padding: 6px 0; margin-top: 4px; display: none;" onclick="openModal('adminLogModal')">👑 출입 기록</button>
                             <button id="linksManageBtn" class="settings-toggle-btn" style="background:#2d6a8e; color:white; width: 100%; text-align: center; padding: 6px 0; margin-top: 4px; display: none;" onclick="openModal('linksModal')">🔗 링크 관리</button>
                         </div>
@@ -1383,7 +1401,7 @@ PAGE_HTML = r"""
                 if (links.length === 0) return;
                 const label = document.createElement('div');
                 label.textContent = '🔗 바로가기';
-                label.style.cssText = 'font-size:11px; font-weight:bold; opacity:0.8; margin-top:4px;';
+                label.style.cssText = 'grid-column:1 / -1; font-size:11px; font-weight:bold; opacity:0.8; margin-top:4px;';
                 box.append(label);
                 for (const link of links) {
                     const a = document.createElement('a');
@@ -1393,7 +1411,7 @@ PAGE_HTML = r"""
                     a.rel = 'noopener noreferrer';
                     a.textContent = link.title;
                     a.title = link.url;
-                    a.style.cssText = 'display:block; background:#0984e3; color:white; width:100%; text-align:center; padding:6px 4px; text-decoration:none; overflow:hidden; text-overflow:ellipsis;';
+                    a.style.cssText = 'display:block; background:#0984e3; color:white; width:100%; text-align:center; padding:4px 3px; font-size:10px; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
                     box.append(a);
                 }
             }
@@ -1780,10 +1798,10 @@ PAGE_HTML = r"""
                 const username = card.user || "";
                 const nameColor = isMonthlyLevelUp(username) ? '#ffd54a' : '#fff';
                 if (card.reserved_by) {
-                    return `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; z-index:2; text-align:center; padding:10px; width:100%; height:100%;"><span style="font-size:22px; font-weight:900; color:${nameColor}; text-shadow: 2px 2px 5px rgba(0,0,0,0.9); margin-bottom:4px;">${escapeText(username)}</span><span style="font-size:12px; color:#ffeaa7; font-weight:bold;">🔒 ${escapeText(card.reserved_by)} 작가님 고정석</span><span style="font-size:10px; color:#aaa; margin-top:3px;">화면 미공유 중</span></div>`;
+                    return `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; z-index:2; text-align:center; padding:10px; width:100%; height:100%;"><span style="font-size:22px; font-weight:900; color:${nameColor}; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000, 2px 2px 5px rgba(0,0,0,0.9); margin-bottom:4px;">${escapeText(username)}</span><span style="font-size:12px; color:#ffeaa7; font-weight:bold;">🔒 ${escapeText(card.reserved_by)} 작가님 고정석</span><span style="font-size:10px; color:#aaa; margin-top:3px;">화면 미공유 중</span></div>`;
                 }
                 if (!username || username.startsWith("자리")) { return `<div style="position:relative; z-index:2; width:100%; text-align:center;"><span style="font-size:11px; color:#aaa;">화면 미공유 중</span></div>`; }
-                return `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; z-index:2; text-align:center; padding:10px; width:100%; height:100%;"><span style="font-size:22px; font-weight:900; color:${nameColor}; text-shadow: 2px 2px 5px rgba(0,0,0,0.9); margin-bottom:4px;">${escapeText(username)}</span><span style="font-size:11px; color:#aaa;">화면 미공유 중</span></div>`;
+                return `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; z-index:2; text-align:center; padding:10px; width:100%; height:100%;"><span style="font-size:22px; font-weight:900; color:${nameColor}; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000, 2px 2px 5px rgba(0,0,0,0.9); margin-bottom:4px;">${escapeText(username)}</span><span style="font-size:11px; color:#aaa;">화면 미공유 중</span></div>`;
             }
 
             function applySeatReservationUI(index) {
@@ -2033,7 +2051,7 @@ PAGE_HTML = r"""
                         <div class="timer-card${largeClass}" id="card-card-${index}" style="${bgStyle} order: ${myOrder};">
                             <div class="card-header">
 	                                <div class="card-title-row">
-	                                    <input class="card-name-input" type="text" id="username-${index}" value="${escapeText(card.user)}" style="flex-grow: 1; min-width: 0; padding: 4px; font-size: 11px; font-weight: bold; text-align: center; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); color: white; border-radius: 3px;" oninput="updateUsername(${index}, this.value)">
+	                                    <input class="card-name-input" type="text" id="username-${index}" value="${escapeText(card.user)}" style="flex-grow: 1; min-width: 0; padding: 4px; font-size: 11px; font-weight: bold; text-align: center; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.4); color: white; border-radius: 3px;" oninput="updateUsername(${index}, this.value)">
 	                                    <button onclick="openRecordModalByIndex(${index})" class="share-btn" style="background:#6c5ce7; padding:4px 6px; flex-grow:0;">✍️ 집필기록</button>
 	                                    <button onclick="toggleSeatReservation(${index})" id="seat-lock-btn-${index}" class="share-btn" style="background:#e1a400; padding:4px 6px; flex-grow:0; white-space:nowrap;">📌 자리 고정</button>
 	                                </div>
@@ -2430,6 +2448,10 @@ PAGE_HTML = r"""
                     window.trackersData[nickname] = { targetChars: 5000, doneChars: 0, themeColor: "#d87093", calendar: {}, todos: [], lastDate: "" };
                 }
                 
+                const openedAt = kstNow();
+                window.recViewYear = openedAt.getFullYear();
+                window.recViewMonth = openedAt.getMonth() + 1;
+                window.recSelectedDay = null;
                 loadRecordDataIntoUI(nickname);
                 const modal = document.getElementById('recordModal');
                 if (modal) modal.style.display = 'flex';
@@ -2439,9 +2461,6 @@ PAGE_HTML = r"""
                 const isMe = (nickname === window.myNickname);
                 const now = kstNow();
                 const todayStr = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
-                
-                window.recViewYear = now.getFullYear();
-                window.recViewMonth = now.getMonth() + 1;
                 
                 if (isMe) {
                     if (window.trackersData && window.trackersData[nickname]) {
@@ -2509,71 +2528,144 @@ PAGE_HTML = r"""
                 checkGoalAchievement();
             }
 
+            function formatDuration(totalSeconds) {
+                const secs = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+                const h = Math.floor(secs / 3600);
+                const min = Math.floor((secs % 3600) / 60);
+                return h > 0 ? `${h}시간 ${min}분` : `${min}분`;
+            }
+
+            function recMonthKey(y, m) { return `${y}-${String(m).padStart(2, '0')}`; }
+
+            function recMonthTotal(calendarData, y, m) {
+                const month = (calendarData || {})[recMonthKey(y, m)] || {};
+                return Object.values(month).reduce((sum, r) => sum + Math.max(0, Math.floor(Number(r && r.done) || 0)), 0);
+            }
+
             function buildRecordCalendar(nickname, calendarData) {
+                calendarData = calendarData || {};
                 const now = kstNow();
                 const y = window.recViewYear;
                 const m = window.recViewMonth;
-                const today = (y === now.getFullYear() && m === now.getMonth() + 1) ? now.getDate() : -1;
-                const monthStr = `${y}-${String(m).padStart(2, '0')}`;
+                const isCurrentMonth = (y === now.getFullYear() && m === now.getMonth() + 1);
+                const today = isCurrentMonth ? now.getDate() : -1;
+                const monthStr = recMonthKey(y, m);
                 const isMyCalendar = !!window.myNickname && nickname === window.myNickname;
                 const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const sel = window.recSelectedDay;
+                const selDay = (sel && sel.y === y && sel.m === m) ? sel.d : today;
+                const nameAttr = `data-name="${escapeText(nickname)}"`;
 
                 document.getElementById('rec-cal-month-title').innerHTML = `
                     <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
-                        <span>
-                            <button class="rec-btn" data-name="${escapeText(nickname)}" onclick="changeRecMonth(-1, this.dataset.name)" style="padding: 2px 6px;">◀️</button>
-                            📅 ${y}년 ${m}월 집필 통계
-                            <button class="rec-btn" data-name="${escapeText(nickname)}" onclick="changeRecMonth(1, this.dataset.name)" style="padding: 2px 6px;">▶️</button>
+                        <span style="display:flex; align-items:center; gap:8px;">
+                            <button class="rec-btn" ${nameAttr} onclick="changeRecMonth(-1, this.dataset.name)" style="padding: 2px 8px;">◀</button>
+                            <span>${y}년 ${m}월</span>
+                            <button class="rec-btn" ${nameAttr} onclick="goRecToday(this.dataset.name)" style="padding: 2px 8px; font-size: 11px;">오늘</button>
+                            <button class="rec-btn" ${nameAttr} onclick="changeRecMonth(1, this.dataset.name)" style="padding: 2px 8px;">▶</button>
                         </span>
                         <button class="rec-btn" onclick="toggleRecCalendar()" id="rec-cal-toggle-btn" style="font-size: 11px; padding: 3px 8px;">접기 🔼</button>
                     </div>
-                    ${isMyCalendar ? '<div style="width:100%; font-size:12px; font-weight:normal; color:#666;">✏️ 날짜 칸을 누르면 그날 완료 글자수를 고칠 수 있어요</div>' : ''}
+                    ${isMyCalendar ? '<div style="width:100%; font-size:12px; font-weight:normal; color:#666;">✏️ 날짜를 누르면 아래에 그날 기록이 보이고, 거기서 완료 글자수를 고칠 수 있어요</div>' : ''}
                 `;
-                
+
                 const grid = document.getElementById('rec-calendar-grid');
                 let html = '';
-                const daysOfWeek = ['일','월','화','수','목','금','토']; 
-                daysOfWeek.forEach(d => { html += `<div class="rec-cal-header">${d}</div>`; });
-                
-                const firstDay = new Date(y, m - 1, 1).getDay(); 
-                const daysInMonth = new Date(y, m, 0).getDate(); 
-                
-                for(let i=0; i<firstDay; i++) { html += `<div class="rec-cal-day" style="background:transparent; border:none;"></div>`; }
-                
-                const monthData = calendarData[monthStr] || {};
-                
-                for(let i=1; i<=daysInMonth; i++) {
-                    const dayData = monthData[i.toString()];
-                    let isDone = false;
-                    let inner = `<span class="date-num">${i}일${i===today?'(오늘)':''}</span>`;
-                    
-                    if (dayData) {
-                        isDone = (parseInt(dayData.done) >= parseInt(dayData.target)) && parseInt(dayData.target) > 0;
-                        inner += `<span class="act">✍️ ${(Number(dayData.done) || 0).toLocaleString()}자</span>`;
-                        inner += `<span class="goal">목표 ${(Number(dayData.target) || 0).toLocaleString()}자</span>`;
+                ['일','월','화','수','목','금','토'].forEach((d, i) => {
+                    html += `<div class="rec-cal-header${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${d}</div>`;
+                });
+                const firstDay = new Date(y, m - 1, 1).getDay();
+                const daysInMonth = new Date(y, m, 0).getDate();
+                for (let i = 0; i < firstDay; i++) html += `<div class="rec-cal-day empty"></div>`;
 
-                        if (dayData.seconds !== undefined) {
-                            const secs = Math.max(0, Math.floor(Number(dayData.seconds) || 0));
-                            const h = Math.floor(secs / 3600);
-                            const min = Math.floor((secs % 3600) / 60);
-                            const timeStr = h > 0 ? `${h}시간 ${min}분` : `${min}분`;
-                            inner += `<span class="time">⏱️ ${timeStr}</span>`;
-                        }
-                    }
-                    
+                const monthData = calendarData[monthStr] || {};
+                for (let i = 1; i <= daysInMonth; i++) {
+                    const done = Math.max(0, Math.floor(Number((monthData[String(i)] || {}).done) || 0));
+                    const dow = new Date(y, m - 1, i).getDay();
                     let cls = "rec-cal-day";
-                    if (isDone) cls += " done";
-                    const daysAgo = Math.round((todayMidnight - new Date(y, m - 1, i)) / 86400000);
-                    const editAttr = (isMyCalendar && daysAgo >= 0 && daysAgo <= 400)
-                        ? ` onclick="editCalendarDone(${y}, ${m}, ${i})" title="눌러서 완료 글자수 고치기"` : '';
-                    if (editAttr) cls += " editable";
-                    if (i === today) {
-                        html += `<div class="${cls}" style="border: 2px solid var(--rec-primary);"${editAttr}>${inner}</div>`;
-                    } else {
-                        html += `<div class="${cls}"${editAttr}>${inner}</div>`;
-                    }
+                    if (i === today) cls += " today";
+                    if (i === selDay) cls += " selected";
+                    const numCls = dow === 0 ? ' sun' : dow === 6 ? ' sat' : '';
+                    html += `<div class="${cls}" ${nameAttr} onclick="selectRecDay(${y}, ${m}, ${i}, this.dataset.name)">`
+                          + `<span class="date-num${numCls}">${i}</span>`
+                          + (done > 0 ? `<span class="act">+${done.toLocaleString()}</span>` : '')
+                          + `</div>`;
                 }
                 grid.innerHTML = html;
+
+                // 고른 날의 기록 한 줄
+                const detail = document.getElementById('rec-cal-detail');
+                if (detail) {
+                    if (selDay > 0) {
+                        const rec = monthData[String(selDay)];
+                        const dow = ['일','월','화','수','목','금','토'][new Date(y, m - 1, selDay).getDay()];
+                        const daysAgo = Math.round((todayMidnight - new Date(y, m - 1, selDay)) / 86400000);
+                        let line = `${m}월 ${selDay}일 (${dow}) &nbsp; `;
+                        if (daysAgo < 0) {
+                            line += '아직 오지 않은 날이에요';
+                        } else if (rec) {
+                            const done = Math.max(0, Math.floor(Number(rec.done) || 0));
+                            const target = Math.max(0, Math.floor(Number(rec.target) || 0));
+                            line += `✍️ +${done.toLocaleString()}자 &nbsp; ⏱️ ${formatDuration(rec.seconds)}`;
+                            if (target > 0) line += ` &nbsp; 🎯 목표 ${target.toLocaleString()}자${done >= target ? ' ✅' : ''}`;
+                        } else {
+                            line += '✍️ 기록 없음';
+                        }
+                        if (isMyCalendar && daysAgo >= 0 && daysAgo <= 400) {
+                            line += `<button class="rec-btn" onclick="editCalendarDone(${y}, ${m}, ${selDay})">✏️ 고치기</button>`;
+                        }
+                        detail.innerHTML = line;
+                    } else {
+                        detail.textContent = '날짜를 누르면 그날 기록이 여기 보여요';
+                    }
+                }
+
+                // 월 통계 + 최근 6개월
+                const stats = document.getElementById('rec-cal-stats');
+                if (stats) {
+                    let total = 0, writtenDays = 0, best = 0, bestDay = 0, totalSecs = 0;
+                    for (const [day, rec] of Object.entries(monthData)) {
+                        const done = Math.max(0, Math.floor(Number(rec && rec.done) || 0));
+                        total += done;
+                        totalSecs += Math.max(0, Math.floor(Number(rec && rec.seconds) || 0));
+                        if (done > 0) writtenDays += 1;
+                        if (done > best) { best = done; bestDay = Number(day); }
+                    }
+                    const avg = writtenDays ? Math.round(total / writtenDays) : 0;
+                    const prev = new Date(y, m - 2, 1);
+                    const prevTotal = recMonthTotal(calendarData, prev.getFullYear(), prev.getMonth() + 1);
+                    const diff = total - prevTotal;
+                    const months = [];
+                    for (let k = 5; k >= 0; k--) {
+                        const d = new Date(y, m - 1 - k, 1);
+                        months.push({ y: d.getFullYear(), m: d.getMonth() + 1, total: recMonthTotal(calendarData, d.getFullYear(), d.getMonth() + 1) });
+                    }
+                    const maxTotal = Math.max(1, ...months.map(x => x.total));
+                    stats.innerHTML = `
+                        <div><b>${m}월 통계</b> ${isCurrentMonth ? '<span class="muted">(진행 중)</span>' : ''}</div>
+                        <div>✍️ 합계 <b>${total.toLocaleString()}자</b> &nbsp;·&nbsp; 작성한 날 <b>${writtenDays}일</b></div>
+                        <div>하루 평균 <b>${avg.toLocaleString()}자</b> &nbsp;·&nbsp; 최고 <b>${best.toLocaleString()}자</b>${best > 0 ? ` (${m}/${bestDay})` : ''}</div>
+                        <div>⏱️ 작업 시간 <b>${formatDuration(totalSecs)}</b></div>
+                        <div>지난달(${prev.getMonth() + 1}월) <b>${prevTotal.toLocaleString()}자</b> → <span class="blue">${diff >= 0 ? '+' : ''}${diff.toLocaleString()}자</span></div>
+                        <div class="sub-title">최근 6개월</div>
+                        ${months.map(x => `<div class="rec-bar-row"><span>${String(x.y).slice(2)}.${String(x.m).padStart(2, '0')}</span><span class="val">${x.total.toLocaleString()}자</span><span><span class="rec-bar" style="width:${(x.total / maxTotal * 100).toFixed(1)}%"></span></span></div>`).join('')}
+                    `;
+                }
+            }
+
+            function selectRecDay(y, m, d, nickname) {
+                window.recSelectedDay = { y, m, d };
+                const data = window.trackersData[nickname] || { calendar: {} };
+                buildRecordCalendar(nickname, data.calendar || {});
+            }
+
+            function goRecToday(nickname) {
+                const now = kstNow();
+                window.recViewYear = now.getFullYear();
+                window.recViewMonth = now.getMonth() + 1;
+                window.recSelectedDay = null;
+                const data = window.trackersData[nickname] || { calendar: {} };
+                buildRecordCalendar(nickname, data.calendar || {});
             }
 
             function editCalendarDone(y, m, d) {
@@ -2927,7 +3019,7 @@ PAGE_HTML = r"""
                 const done = monthlyDone(name);
                 const goal = Number(window.trackersData[name]?.monthlyGoals?.[monthKey()]) || 0;
                 const goalText = goal > 0 ? ` / 목표 ${goal.toLocaleString()}자` : ' / 월 목표 미설정';
-                const nextMonthText = goal > 0 && done >= goal ? ' · 다음 달 노란 닉네임 확정 ✨' : '';
+                const nextMonthText = goal > 0 && done >= goal ? ' · 다음 달 노란 닉네임 + 🌟 확정 ✨' : '';
                 progress.textContent = `이번 달 완료: ${done.toLocaleString()}자${goalText}${nextMonthText}`;
             }
             function attendanceRank(name) {
@@ -2941,7 +3033,7 @@ PAGE_HTML = r"""
             }
             function badgeFor(name) {
                 const rank=attendanceMedalGroup(name);
-                return ({1:'🥇',2:'🥈',3:'🥉'})[rank] || '';
+                return (({1:'🥇',2:'🥈',3:'🥉'})[rank] || '') + (isMonthlyLevelUp(name) ? '🌟' : '');
             }
             function refreshBadges() {
                 cardData.forEach((card,i)=>{
@@ -2953,7 +3045,7 @@ PAGE_HTML = r"""
                     input.classList.toggle('level-up-name',levelUp);
                     let badge=document.getElementById(`badge-${i}`);
                     if(!badge) { badge=document.createElement('span'); badge.id=`badge-${i}`; input.before(badge); }
-                    badge.textContent=badgeFor(card.user); badge.title='이번 주 출석 순위';
+                    badge.textContent=badgeFor(card.user); badge.title='🥇🥈🥉 이번 주 출석 순위 · 🌟 지난달 월 목표 달성';
                     if(levelChanged) {
                         const box=document.getElementById(`stream-box-${i}`);
                         if(box && !box.querySelector('video') && !hasCustomStatus(card.status)) renderBox(i);
